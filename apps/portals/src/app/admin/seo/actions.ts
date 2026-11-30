@@ -47,6 +47,11 @@ export async function applyRecommendation(recoId: string, confirmed: boolean): P
   return post(`/admin/seo/recommendations/${recoId}/apply`, { confirm: true }, true);
 }
 
+/** Lance l’agent SEO maintenant (analyse de xpass.fr en arrière-plan, rapport dans une à deux minutes). */
+export async function runSeoAgent(): Promise<SeoActionResult> {
+  return post("/admin/seo/agent/run", {});
+}
+
 export async function revertChange(changeId: string, confirmed: boolean): Promise<SeoActionResult> {
   if (!id.safeParse(changeId).success) return { ok: false, error: "Requête invalide." };
   if (confirmed !== true) return { ok: false, error: "Confirmez l’annulation." };

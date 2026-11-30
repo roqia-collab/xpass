@@ -269,6 +269,32 @@ def apply_recommendation(reco_id: uuid.UUID, body: ApplyIn, principal: CurrentPr
     return {"ok": True, "change_id": str(change.id), "page_path": change.page_path, "field": change.field}
 
 
+# ---------------------------------------------------------------- agent SEO interne (admin)
+
+
+def enqueue_agent() -> None:
+    from app.workers.seo_tasks import seo_agent
+
+    seo_agent.delay()
+
+
+@router.post("/admin/seo/agent/run", status_code=202)
+def run_agent(principal: CurrentPrincipal, db: DbSession) -> dict:
+    """Lance une analyse maintenant (en arrière-plan). Une seule toutes les 10 minutes."""
+    _admin(principal)
+    if not get_settings().seo_agent_enabled:
+        raise _err(409, "agent_disabled", "L'agent SEO est désactivé (SEO_AGENT_ENABLED=false).")
+    recent = db.scalar(select(SeoReport.id).where(
+        SeoReport.source == "agent-seo-xpass", SeoReport.received_at > datetime.now(PARIS) - timedelta(minutes=10)))
+    if recent is not None:
+        raise _err(429, "too_soon", "Une analyse vient d'être faite : réessayez dans quelques minutes.")
+    try:
+        enqueue_agent()
+    except Exception as exc:  # noqa: BLE001 — file Celery indisponible
+        raise _err(503, "queue_unavailable", "L'analyse n'a pas pu être lancée. Réessayez plus tard.") from exc
+    return {"ok": True, "message": "Analyse lancée : le rapport apparaît d'ici une à deux minutes."}
+
+
 # ---------------------------------------------------------------- historique et retour arrière (admin)
 
 

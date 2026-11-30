@@ -24,6 +24,27 @@ Pages gérées : `/`, `/demande`, `/devenir-partenaire`, `/legal/cgu`, `/legal/p
 `PAGES` (`backend/app/modules/seo/service.py`) **et** dans `SEO_PAGES` (`apps/portals/src/lib/seo.ts`), puis
 appeler `seoMetadata()` et `<SeoJsonLd>` dans la page.
 
+## 1 bis. Agent SEO interne
+
+Un agent tourne sur le serveur de l’API (tâche Celery `xpass.seo_agent`), **chaque jour à 05:00 UTC**
+(6 h ou 7 h à Paris), et peut être lancé depuis l’admin avec **Lancer l’analyse maintenant** (au plus une fois
+toutes les 10 minutes). Il dépose un rapport comme un outil externe ; il ne modifie jamais le site.
+
+Ce qu’il vérifie sur chaque page gérée : réponse HTTP et temps de réponse, title (30 à 65 caractères, unique),
+meta description (50 à 160 caractères, unique), meta robots (pas de `noindex`), adresse canonique,
+Open Graph, Twitter Card, JSON-LD `Organization` sur l’accueil, un seul H1, images sans attribut `alt`,
+langue. Sur le site : robots.txt (présent, ne bloque pas tout, donne le sitemap), sitemap.xml (contient
+toutes les pages), favicon, et la vitesse mobile de l’accueil mesurée par Google PageSpeed Insights (sans
+clé ; ignorée si Google ne répond pas).
+
+Il rédige une proposition quand c’est possible (titres et descriptions des pages connues dans
+`backend/app/modules/seo/agent.py`), ne propose jamais la valeur déjà en place, et ne répète pas une
+recommandation identique déjà en attente de décision ou rejetée. Les points sans proposition (H1, images,
+vitesse…) se corrigent dans le code.
+
+Désactiver l’agent : `SEO_AGENT_ENABLED=false` dans l’environnement de l’API, puis redémarrer `api`,
+`worker` et `scheduler`.
+
 ## 2. Variables d’environnement
 
 | Variable | Où | Valeur |
@@ -31,6 +52,7 @@ appeler `seoMetadata()` et `<SeoJsonLd>` dans la page.
 | `SEO_REPORT_WEBHOOK_SECRET` | API (`.env` en local, `infra/production/.env.production` sur le VPS) | secret partagé avec l’outil SEO, **32 caractères minimum**. Vide = réception désactivée (réponse 503). Une valeur trop courte empêche l’API de démarrer. |
 | `SEO_REPORT_MAX_BYTES` | API, facultatif | taille maximale d’un rapport, 1 000 000 octets par défaut |
 | `SEO_REPORT_RATE_PER_HOUR` | API, facultatif | envois acceptés par heure et par adresse d’origine, 30 par défaut |
+| `SEO_AGENT_ENABLED` | API (`api`, `worker`, `scheduler`), facultatif | agent SEO quotidien, `true` par défaut |
 
 Générer un secret :
 
