@@ -6,12 +6,13 @@ reprise des webhooks de paiement, cycle de règlement partenaires.
 PostgreSQL reste la source de vérité ; Redis ne sert que de file.
 """
 from celery import Celery
+from celery.schedules import crontab
 
 from app.core.config import get_settings
 
 settings = get_settings()
 
-celery = Celery("xpass", broker=settings.redis_url, backend=settings.redis_url, include=["app.workers.tasks"])
+celery = Celery("xpass", broker=settings.redis_url, backend=settings.redis_url, include=["app.workers.tasks", "app.workers.seo_tasks"])
 celery.conf.update(
     task_acks_late=True,
     task_reject_on_worker_lost=True,
@@ -27,6 +28,8 @@ celery.conf.update(
         "employer-allocations": {"task": "xpass.employer_allocations", "schedule": 3600.0},
         "booking-reminders": {"task": "xpass.booking_reminders", "schedule": 900.0},
         "no-shows": {"task": "xpass.mark_no_shows", "schedule": 900.0},
+        # Agent SEO : chaque jour à 05:00 UTC (6 h ou 7 h à Paris).
+        "seo-agent": {"task": "xpass.seo_agent", "schedule": crontab(hour=5, minute=0)},
     },
 )
 app = celery

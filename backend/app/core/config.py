@@ -69,6 +69,8 @@ class Settings(BaseSettings):
     seo_report_webhook_secret: str = ""
     seo_report_max_bytes: int = 1_000_000
     seo_report_rate_per_hour: int = 30
+    # Agent SEO interne (analyse quotidienne de xpass.fr). False = désactivé.
+    seo_agent_enabled: bool = True
 
     @model_validator(mode="after")
     def _refuse_unsafe_production(self) -> "Settings":
